@@ -1,11 +1,10 @@
 name: CI v7
 
-# CI v7 = 单 job、十分钟内跑完的门禁：
+# test 保留独立单测，e2e 使用公共框架与 OneBot 场景。
 #   ① 全部套件 `node test/run.mjs`——缺外部资源仅跳过对应断言，不算失败；
 #   ② 跳过数与通过数一并写进 Step Summary，避免「全绿但其实什么都没验」。
 #
 # 名字里的 v7 指官方 action 的主版本（checkout@v7 / setup-node@v7 走 node24 运行时），
-# 与 Meta-Plugin 的 CI 保持一致。
 #
 # 与本地等价的命令：`pnpm test`（本 job 用 npm，理由见「安装依赖」一步的注释）。
 
@@ -88,3 +87,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           exit "$code"
+
+  e2e:
+    uses: AxiuCN/Yunzai-Plugin-CI/.github/workflows/plugin-ci.yml@main

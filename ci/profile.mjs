@@ -1,5 +1,6 @@
 export default {
   schema: 1,
+  plugin: { dir: ".", installDir: "Compass-Plugin" },
   companions: [
     { repo: "https://github.com/yoimiya-kokomi/miao-plugin", ref: "f57549fc7142ebee7e1a7597eb8017fe8e687c49", dir: "miao-plugin" },
     { repo: "https://github.com/Hyposelenia-Moon/Meta-Plugin", ref: "19172626cd0459d29786186bd0072a9d28ea1585", dir: "Meta-Plugin" },
@@ -13,7 +14,17 @@ export default {
         { id: "10000002", nickname: "主人", role: "owner" },
         { id: "10000003", nickname: "成员甲", role: "member" },
         { id: "10000004", nickname: "成员乙", role: "member" },
+        { id: "10000006", nickname: "成员丙", role: "member" },
+        { id: "10000007", nickname: "成员丁", role: "member" },
         { id: "10000005", nickname: "其他机器人", role: "member" },
+      ],
+    }, {
+      id: "200000002",
+      name: "CI 第二群",
+      members: [
+        { id: "10000002", nickname: "主人", role: "owner" },
+        { id: "10000003", nickname: "成员甲", role: "member" },
+        { id: "10000004", nickname: "成员乙", role: "member" },
       ],
     }],
     friends: [{ id: "10000003", nickname: "成员甲" }],

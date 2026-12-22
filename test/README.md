@@ -113,6 +113,8 @@ New-Item -ItemType Junction -Path node_modules\art-template -Target "<bot根>\no
 
 设置 COMPASS_BOT_ROOT 指向隔离的 <bot根>，按标准布局放置 plugins/miao-plugin 与 plugins/Meta-Plugin。运行 node test/run.mjs ui-baseline。miao 按实际文件检查。Meta 1917262 与本地的字体、底图注入及练度专用组件有差异，不能直接比较两份文件是否相同。套件分别核对 base.css 与 components.css 的本地和上游 SHA-256（换行统一为 LF）。任一摘要变化都需审阅差异并检查模板，再更新对应摘要。
 
-## 框架场景草案
+## 框架场景
 
-ci/profile.mjs 和 test/e2e/ 供 Yunzai-Plugin-CI 试接入。使用合成群、无账号、无生产数据的干净实例，需另在框架中执行。检查应用加载日志和回执，保留图片，人工确认看板成员和指南内容。框架安装目录名与 Compass-Plugin 的大小写一致后再另测更新转发，隔离测试不触发实际更新。原工作流继续运行本地回归。
+推送和 PR 在原有单元测试之外，通过公共 Yunzai-Plugin-CI 运行 `test/e2e/`。本地 `node test/run.mjs` 不含这些场景。
+
+使用两组合成群身份。检查组队上限与补位、重复加入、跨群隔离、车头转交、管理权限、选队、私聊限制和重复结算。另覆盖路线、看板、帮助图片与消息归属。每个联机场景都使用实际返回的队伍编号并结束本场景创建的队伍。图片内容仍需人工核对。
