@@ -174,6 +174,7 @@ export function finishTeam(data, { qq, id, now, allow = true }) {
   if (!team) return fail(data, `未找到 #${id} 这一队。`)
   if (!allow) return fail(data, `仅发起人或管理员可结束 #${team.id}。`)
   if (!JOINABLE.has(team.status) && team.status !== STATUS.full) return fail(data, `#${team.id} 已结束。`)
+  if (Number(team.expireAt) <= Number(now)) return fail(data, `#${team.id} 已过期，不能收车。`)
 
   team.status = STATUS.done
   data.teams = (data.teams ?? []).filter(t => t.id !== team.id)

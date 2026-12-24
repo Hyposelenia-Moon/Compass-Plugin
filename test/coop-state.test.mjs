@@ -165,6 +165,27 @@ check("收车：状态 done、进 recent、累加 stats", () => {
   must(statsOf(after, "200000002").goals["周本"] === 1, "目标次数应 +1")
 })
 
+check("收车：到期前 1 毫秒仍可正常计入战绩", () => {
+  const { data, team } = open(empty(), "200000002")
+  const { result } = finishTeam(data, { qq: team.owner, id: team.id, now: team.expireAt - 1 })
+  must(result.ok, `到期前应允许收车：${result.reason}`)
+  must(statsOf(data, team.owner).plays === 1, "收车应计 1 次")
+})
+
+for (const offset of [0, 1]) {
+  check(`收车：到期后 ${offset} 毫秒，扫描前后均不能计入战绩`, () => {
+    const { data, team } = open(empty(), "200000002")
+    const args = { qq: team.owner, id: team.id, now: team.expireAt + offset }
+    const { result } = finishTeam(data, args)
+    must(!result.ok && !result.changed && /已过期/.test(result.reason), "应提示过期且不改数据")
+    must(data.teams.length === 1 && data.recent.length === 0, "过期队应保留给定时扫描")
+    expireTeams(data, { now: args.now })
+    must(!finishTeam(data, args).result.ok, "扫描后不能重复收车")
+    must(data.recent.length === 1 && data.recent[0].status === STATUS.expired, "仅录入一次过期记录")
+    must(statsOf(data, team.owner).plays === 0, "过期队不计战绩")
+  })
+}
+
 check("收车：没有权限的人被拒绝，且不改数据", () => {
   const { data } = open(empty(), "200000002")
   const { result, data: after } = finishTeam(data, { qq: "200000009", id: 1, now: NOW, allow: false })
