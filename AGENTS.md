@@ -154,5 +154,5 @@ node test/run.mjs
 - **`yaml` / `art-template` 由宿主提供，插件目录不声明依赖**：`components/config.js`、`guoba/index.js` 与两个套件直接 `import`，在 bot 里靠 bot 根解析；独立 checkout 与 CI 靠 `npm install --no-save` 临时装（不写 `package.json`、不生成锁文件）。**改 CI 时别删掉装依赖那一步**，否则 4 个套件会在 import 阶段 `ERR_MODULE_NOT_FOUND`
 - 十连页（`resources/gacha/ten.html` + `ten.css`）**不套主题版式**：素材与配色照搬原版，四项主题版式断言对它豁免
 - **`ui-baseline` 变红先当「需要复核」**：它锁定本地主题与 Meta 上游两份 CSS 的摘要（统一 LF），任一端改版都会红，不代表本插件出错
-- `ci/profile.mjs` 与 `test/e2e/` 是给外部 `Yunzai-Plugin-CI` 的预留：`node test/run.mjs` 与仓库 CI 都不执行它们，别把它们当成回归门禁
+- 仓库 CI 单独调用 Yunzai-Plugin-CI，执行 `ci/profile.mjs` 与 `test/e2e/`。本地 `node test/run.mjs` 仍只跑单元测试。
 - 细节见 `test/README.md`

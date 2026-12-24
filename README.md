@@ -153,7 +153,7 @@ node test/run.mjs
 
 ### CI
 
-每次 push 与 PR 都运行本地套件（Node 24，Asia/Shanghai）。缺少 miao 或 Meta 时只跳过对应资源断言，详见 [测试说明](test/README.md)。
+每次 push 与 PR 都运行本地套件（Node 24，Asia/Shanghai），并由公共 Yunzai-Plugin-CI 在真实框架中验证组队、路线和命令归属。缺少 miao 或 Meta 时只跳过对应资源断言，详见 [测试说明](test/README.md)。
 
 ## 许可
 
