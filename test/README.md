@@ -60,7 +60,7 @@ npm install --no-save --no-audit --no-fund "yaml@^2.9.1" "art-template@^4.13.2"
 | `update-alias.test.mjs` | 更新别名：`#更新罗盘` 只认整串（旧名 `#更新联机` 不复活）、「不以更新开头」的例外只放 #更新罗盘、转发串是插件目录名、优先级 -201000 排在 Atlas 兜底（10000）之前、影子事件只换 `msg` 不污染原事件、目录不是 git 仓库时抛人话而不是静默 |
 | `at-guard.test.mjs` | 转发守卫：`@` 的是别的 bot 时五个 app 的所有可运行入口一律 `return false` 且不发送消息；`@` 本 bot、未 @ 任何人、私聊三种情况不误伤；`e.at` 为数组时也能判定 |
 | `coop-time.test.mjs` | 时间解析：三种写法、跨天跨月跨年、`02-29` 平年顺延、超 `scheduleMaxDays` 拒绝、非法输入一律报错不猜、目标里的数字与冒号不误切 |
-| `coop-state.test.mjs` | 状态机：建队与上限、一人一队、满员、上下车、队长顺延、自动解散、收车 / 解散 / 到期、提前提醒不重发、重启自愈的 30 分钟窗口 |
+| `coop-state.test.mjs` | 状态机：建队与上限、一人一队、满员、上下车、队长顺延、自动解散、收车 / 解散 / 到期、扫描前释放名额与保留过期成员、提前提醒不重发、重启自愈的 30 分钟窗口 |
 | `coop-stats.test.mjs` | 统计：`done` 才计、`expired` 与解散不计、`goals` 只留前 5、`lastPlayAt` 取最大、`recent` 截断到 20 条 |
 | `coop-store.test.mjs` | 数据：原子写不留 `.tmp`、坏文件改名重建、群级锁串行、**超时后任务体不执行**、任务异常不卡死锁、`listGroups` 只认纯数字文件名 |
 | `bindings.test.mjs` | 三段信息：群昵称（名片 → 昵称 → `QQ 尾号`）与 10 分钟缓存、UID 两套键、redis 缺失或报错返回空串、游戏昵称在 miao 缺席时返回空、头像只认 `https?://` 且失败也缓存、`bindingOf` 的 `uidText` / `nameText` 三态、批量去重与单点失败不拖垮整批 |

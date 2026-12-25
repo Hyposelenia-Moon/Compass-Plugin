@@ -1,6 +1,7 @@
 import "./env.mjs"
 import assert from "node:assert/strict"
 import { createChecker, installFrameworkStubs, makeEvent } from "./_helper.mjs"
+import { readCoop, writeCoop } from "../modules/coop/store.js"
 import { config } from "../components/config.js"
 import { helpText } from "../resources/help/help-cfg.js"
 import { TPL, renderImageOnly } from "../components/render.js"
@@ -64,6 +65,31 @@ await check("两人开队、加入、看板、交接及解散，每条只回复�
   assert.equal((await dispatch(a, "#组队"))[0].type, "image")
   assert.match(await dispatch(a, "#下车 1"), /车头顺延.*0004/)
   assert.match(await dispatch(b, "#下车 1"), /已自动解散/)
+})
+
+await check("管理员自己队伍到期时，无编号操作不会误收或解散别人的队", async () => {
+  const app = new CompassCoop()
+  const groupId = "200000002"
+  const owner = "10000003"
+  async function dispatch(userId, msg) {
+    app.e = makeEvent({ groupId, userId, msg })
+    app.e.member.is_admin = userId === owner
+    const rule = app.rule.find(r => new RegExp(r.reg).test(msg))
+    await app[rule.fnc]()
+    return sent.pop()
+  }
+  await dispatch(owner, "#组队 周本")
+  await dispatch("10000004", "#组队 挖矿")
+  const data = readCoop(groupId)
+  data.teams[0].expireAt = Date.now() - 1
+  writeCoop(groupId, data)
+  for (const msg of ["#组队结束", "#组队解散", "#下车"]) {
+    assert.match(await dispatch(owner, msg), /已过期/)
+    assert.deepEqual(readCoop(groupId), data)
+  }
+  assert.match(await dispatch(owner, "#组队 新队"), /已开队 #3/)
+  assert.match(await dispatch(owner, "#组队结束"), /#3.*已收车/)
+  assert.deepEqual(readCoop(groupId).teams.map(t => t.id), [1, 2])
 })
 
 await check("仅图片出口成功发一张，失败仅给提示，不回显数据", async () => {

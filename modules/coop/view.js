@@ -61,7 +61,7 @@ function teamCard(team, { bindings = {}, now, showUid = true }) {
  * @param opts {groupName, bindings, now, showUid}
  */
 export function boardData(data, { groupName = "本群", bindings = {}, now = Date.now(), showUid = true } = {}) {
-  const teams = sortedTeams(data).map(team => teamCard(team, { bindings, now, showUid }))
+  const teams = sortedTeams(data, now).map(team => teamCard(team, { bindings, now, showUid }))
   const summary = summarize(data, { now })
   const recent = recentLines(data, { limit: 3, now })
   return {
@@ -92,4 +92,4 @@ export function recentLines(data, { limit = 3, now = Date.now() } = {}) {
 }
 
 /** 有没有队伍（列表图与文本回退的分支依据） */
-export const hasTeams = data => activeTeams(data).length > 0
+export const hasTeams = (data, now = Date.now()) => activeTeams(data, now).length > 0

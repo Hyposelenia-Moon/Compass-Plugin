@@ -21,6 +21,7 @@ import {
   sweepStarts,
   teamOfMember,
 } from "../modules/coop/state.js"
+import { boardData } from "../modules/coop/view.js"
 import { statsOf } from "../modules/coop/stats.js"
 import { createChecker, must } from "./_helper.mjs"
 
@@ -140,7 +141,7 @@ check("下车：只剩一个人时自动解散，并进 recent", () => {
 check("下车：从满员退下来要变回 recruiting", () => {
   let { data } = open(empty(), "200000002", "周本", { capacity: 2 })
   data = joinTeam(data, { qq: "200000003", id: 1, now: NOW }).data
-  must(activeTeams(data)[0].status === STATUS.full, "前提：应已满员")
+  must(activeTeams(data, NOW)[0].status === STATUS.full, "前提：应已满员")
   const { result } = leaveTeam(data, { qq: "200000003", now: NOW })
   must(result.team.status === STATUS.recruiting, `应退回 recruiting，实际 ${result.team.status}`)
 })
@@ -201,6 +202,46 @@ check("解散：进 recent 但不计 stats", () => {
   must(result.ok, `解散应成功：${result.reason}`)
   must(after.recent[0].status === STATUS.dissolved, `recent 状态应为 dissolved，实际 ${after.recent[0].status}`)
   must(statsOf(after, "200000002").plays === 0, "解散不该计入战绩")
+})
+
+check("到期即退出看板和队数上限，原队长能立即重新开队", () => {
+  const { data, team } = open(empty(), "200000002")
+  const now = team.expireAt
+  must(boardData(data, { now: now - 1 }).teams.length === 1, "到期前仍可见")
+  const board = boardData(data, { now })
+  must(board.empty && board.summary.memberCount === 0, "到期后不应展示或统计旧队")
+  const next = open(data, team.owner, "新队", { now, maxTeams: 1 })
+  must(next.team.id === 2 && data.teams.length === 2, "旧队留给扫描，新队独立编号")
+  const { result } = leaveTeam(data, { qq: team.owner, now })
+  must(result.ok && result.team.id === 2, "不带编号只退出新队")
+})
+
+check("到期队不影响无编号上车，也不应出现在多队提示里", () => {
+  const { data, team } = open(empty(), "200000002", "旧队", { ttlMinutes: 1 })
+  const now = team.expireAt
+  open(data, "200000003", "预约", { kind: "scheduled", startAt: now + HOUR })
+  const joined = joinTeam(data, { qq: team.owner, now }).result
+  must(joined.ok && joined.team.id === 2, "原队长可直接加入唯一有效队")
+  open(data, "200000004", "第三队", { now })
+  const { result } = joinTeam(data, { qq: "200000005", now })
+  must(!result.ok && /本群有 2 队.*#上车 2/.test(result.reason), "只推荐有效队")
+  const board = boardData(data, { now })
+  must(board.teams.map(t => t.id).join() === "2,3" && board.summary.memberCount === 3, "列表与人数匹配")
+})
+
+check("扫描前拒绝修改过期满员队，保留原队长和全体成员", () => {
+  const { data, team } = open(empty(), "200000002", "周本", { capacity: 2 })
+  joinTeam(data, { qq: "200000003", now: NOW })
+  const args = { qq: team.owner, id: team.id, now: team.expireAt }
+  for (const action of [leaveTeam, dissolveTeam]) {
+    const { result } = action(data, args)
+    must(!result.ok && !result.changed && /已过期/.test(result.reason), "应拒绝且不写回")
+  }
+  expireTeams(data, args)
+  expireTeams(data, args)
+  const [record] = data.recent
+  must(data.recent.length === 1 && record.status === STATUS.expired, "只记录一次到期")
+  must(record.owner === "200000002" && record.members.length === 2, "保持到期时的成员和队长")
 })
 
 check("到期扫描：只收过期队，其余不动", () => {
@@ -289,15 +330,15 @@ check("关掉到点提醒时仍然标标记（下次打开不会补发一堆）"
 check("一个人只在一条队里（teamOfMember 只认没结束的）", () => {
   let { data } = open(empty(), "200000002", "周本")
   data = joinTeam(data, { qq: "200000003", id: 1, now: NOW }).data
-  must(teamOfMember(data, "200000003")?.id === 1, "应能找到所在的队")
-  must(teamOfMember(data, "200000009") === null, "没进队的人应找不到")
+  must(teamOfMember(data, "200000003", NOW)?.id === 1, "应能找到所在的队")
+  must(teamOfMember(data, "200000009", NOW) === null, "没进队的人应找不到")
 })
 
 check("soleActiveTeam：只有一队时返回它，多队时返回 null", () => {
   let { data } = open(empty(), "200000002")
-  must(soleActiveTeam(data)?.id === 1, "只有一队时应返回它")
+  must(soleActiveTeam(data, NOW)?.id === 1, "只有一队时应返回它")
   data = open(data, "200000003", "深渊").data
-  must(soleActiveTeam(data) === null, "多队时应返回 null")
+  must(soleActiveTeam(data, NOW) === null, "多队时应返回 null")
 })
 
 check("汇总：人数按去重算，队数按 kind 分", () => {
