@@ -32,19 +32,26 @@ const JOINABLE = new Set([STATUS.recruiting])
 const fail = (data, reason) => ({ data, result: { ok: false, changed: false, reason } })
 const done_ = (data, message, extra = {}) => ({ data, result: { ok: true, changed: true, message, ...extra } })
 
-/** 本群还没结束的队（recruiting / full） */
-export const activeTeams = data => (data?.teams ?? []).filter(t => JOINABLE.has(t.status) || t.status === STATUS.full)
+const isExpired = (team, now) => Number(team.expireAt) <= Number(now)
+
+/** 到期立即释放名额，原记录留给定时扫描归档和通知。 */
+export const activeTeams = (data, now) =>
+  (data?.teams ?? []).filter(t => (JOINABLE.has(t.status) || t.status === STATUS.full) && !isExpired(t, now))
 
 /** 找队（按编号） */
 export const findTeam = (data, id) => (data?.teams ?? []).find(t => Number(t.id) === Number(id)) ?? null
 
-/** 某人在哪一队（只找没结束的） */
-export const teamOfMember = (data, qq) =>
-  activeTeams(data).find(t => (t.members ?? []).some(m => String(m.qq) === String(qq))) ?? null
+export function teamOfMember(data, qq, now, { fallbackExpired = false } = {}) {
+  const mine = t => (t.members ?? []).some(m => String(m.qq) === String(qq))
+  const active = activeTeams(data, now).find(mine)
+  if (active || !fallbackExpired) return active ?? null
+  // 下车、收车和解散要明确提示过期，避免管理员的无编号命令落到别人的队。
+  return (data?.teams ?? []).find(t => isExpired(t, now) && mine(t)) ?? null
+}
 
-/** 有且只有一队进行中时返回它（`#上车` / `#下车` 不带编号用） */
-export function soleActiveTeam(data) {
-  const list = activeTeams(data)
+/** 有且只有一队进行中时返回它（不带编号时用） */
+export function soleActiveTeam(data, now) {
+  const list = activeTeams(data, now)
   return list.length === 1 ? list[0] : null
 }
 
@@ -52,7 +59,7 @@ export function soleActiveTeam(data) {
 export function joinable(team, now) {
   if (!team) return false
   if (team.status !== STATUS.recruiting) return false
-  if (Number(team.expireAt) <= Number(now)) return false
+  if (isExpired(team, now)) return false
   return (team.members ?? []).length < Number(team.capacity)
 }
 
@@ -63,10 +70,10 @@ export function joinable(team, now) {
  */
 export function createTeam(data, { qq, goal, kind = "now", startAt = null, now, capacity = 4, ttlMinutes = 120, maxTeams = 5 }) {
   const gid = data.group
-  const mine = teamOfMember(data, qq)
+  const mine = teamOfMember(data, qq, now)
   if (mine) return fail(data, `你已在 #${mine.id}「${mine.goal}」中，请先 #下车 再发起新的队伍。`)
 
-  if (activeTeams(data).length >= maxTeams)
+  if (activeTeams(data, now).length >= maxTeams)
     return fail(data, `本群已有 ${maxTeams} 队，请先 #组队结束 一队再发起。`)
 
   const id = Number(data.nextId) || 1
@@ -98,25 +105,26 @@ export function createTeam(data, { qq, goal, kind = "now", startAt = null, now, 
 
 /** 上车 */
 export function joinTeam(data, { qq, id = null, now }) {
-  const mine = teamOfMember(data, qq)
+  const mine = teamOfMember(data, qq, now)
   if (mine) return fail(data, `你已在 #${mine.id}「${mine.goal}」中，请先 #下车 再加入其他队伍。`)
 
   let team
   if (id === null || id === undefined) {
-    team = soleActiveTeam(data)
-    if (!team) {
-      const list = activeTeams(data)
-      if (!list.length) return fail(data, "本群暂无进行中的队伍，发送 #组队 周本 可发起一队。")
-      return fail(data, `本群有 ${list.length} 队正在等人，请带上编号：#上车 ${list[0].id}`)
+    const list = activeTeams(data, now)
+    if (!list.length) {
+      if (data.teams?.some(t => isExpired(t, now))) return fail(data, "队伍已过期，请重新发起队伍。")
+      return fail(data, "本群暂无进行中的队伍，发送 #组队 周本 可发起一队。")
     }
+    if (list.length > 1) return fail(data, `本群有 ${list.length} 队正在等人，请带上编号：#上车 ${list[0].id}`)
+    team = list[0]
   } else {
     team = findTeam(data, id)
     if (!team) return fail(data, `未找到 #${id} 这一队，发送 #组队 可查看现有队伍。`)
   }
 
+  if (isExpired(team, now)) return fail(data, `#${team.id} 已过期，请重新发起队伍。`)
   if (team.status === STATUS.full) return fail(data, `#${team.id} 已满员，请查看其他队伍。`)
   if (!JOINABLE.has(team.status)) return fail(data, `#${team.id} 已结束。`)
-  if (Number(team.expireAt) <= Number(now)) return fail(data, `#${team.id} 已过期，请重新发起队伍。`)
   if ((team.members ?? []).length >= Number(team.capacity)) {
     team.status = STATUS.full
     return fail(data, `#${team.id} 刚好满员，晚了一步。`)
@@ -130,7 +138,7 @@ export function joinTeam(data, { qq, id = null, now }) {
 
 /** 下车 */
 export function leaveTeam(data, { qq, id = null, now }) {
-  let team = id === null || id === undefined ? teamOfMember(data, qq) : findTeam(data, id)
+  const team = id === null ? teamOfMember(data, qq, now, { fallbackExpired: true }) : findTeam(data, id)
 
   if (!team) {
     if (id === null || id === undefined) return fail(data, "你不在任何队伍中。")
@@ -139,6 +147,7 @@ export function leaveTeam(data, { qq, id = null, now }) {
 
   const isMember = (team.members ?? []).some(m => String(m.qq) === String(qq))
   if (!isMember) return fail(data, `你不在 #${team.id} 中。`)
+  if (isExpired(team, now)) return fail(data, `#${team.id} 已过期，不能下车。`)
 
   const rest = (team.members ?? []).filter(m => String(m.qq) !== String(qq))
 
@@ -174,7 +183,7 @@ export function finishTeam(data, { qq, id, now, allow = true }) {
   if (!team) return fail(data, `未找到 #${id} 这一队。`)
   if (!allow) return fail(data, `仅发起人或管理员可结束 #${team.id}。`)
   if (!JOINABLE.has(team.status) && team.status !== STATUS.full) return fail(data, `#${team.id} 已结束。`)
-  if (Number(team.expireAt) <= Number(now)) return fail(data, `#${team.id} 已过期，不能收车。`)
+  if (isExpired(team, now)) return fail(data, `#${team.id} 已过期，不能收车。`)
 
   team.status = STATUS.done
   data.teams = (data.teams ?? []).filter(t => t.id !== team.id)
@@ -190,6 +199,7 @@ export function dissolveTeam(data, { qq, id, now, allow = true }) {
   if (!team) return fail(data, `未找到 #${id} 这一队。`)
   if (!allow) return fail(data, `仅发起人或管理员可解散 #${team.id}。`)
   if (!JOINABLE.has(team.status) && team.status !== STATUS.full) return fail(data, `#${team.id} 已结束。`)
+  if (isExpired(team, now)) return fail(data, `#${team.id} 已过期，不能解散。`)
 
   team.status = STATUS.dissolved
   data.teams = (data.teams ?? []).filter(t => t.id !== team.id)
@@ -209,7 +219,7 @@ export function expireTeams(data, { now }) {
   const keep = []
 
   for (const team of data.teams ?? []) {
-    if (Number(team.expireAt) <= Number(now)) {
+    if (isExpired(team, now)) {
       team.status = STATUS.expired
       pushRecent(data, recentOf(team, now, STATUS.expired))
       expired.push(team)
@@ -283,7 +293,7 @@ export function sweepStarts(data, { now, notifyAtStart = true }) {
  * 列表图要的汇总数字
  */
 export function summarize(data, { now }) {
-  const active = activeTeams(data)
+  const active = activeTeams(data, now)
   const nowTeams = active.filter(t => t.kind === "now")
   const scheduled = active.filter(t => t.kind === "scheduled")
   const members = new Set()
@@ -304,8 +314,8 @@ export function summarize(data, { now }) {
  * 编号顺序对用户最可预期（大家用 `#上车 <编号>` 交流，列表顺序和编号一致才不会看串）。
  * 预约队不提前——它的「预约 · MM-DD HH:mm」徽标已经足够醒目。
  */
-export function sortedTeams(data) {
-  return [...activeTeams(data)].sort((a, b) => Number(a.id) - Number(b.id))
+export function sortedTeams(data, now) {
+  return [...activeTeams(data, now)].sort((a, b) => Number(a.id) - Number(b.id))
 }
 
 export { LIMITS }

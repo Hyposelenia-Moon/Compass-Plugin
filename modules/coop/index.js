@@ -12,7 +12,7 @@ import { log } from "../../components/logger.js"
 import { renderOrFallback, TPL } from "../../components/render.js"
 import { parseCoopArg } from "../../components/time.js"
 import { LOCK_TIMEOUT_TEXT, NEED_OWNER_OR_ADMIN } from "./constants.js"
-import { createTeam, dissolveTeam, expireTeams, finishTeam, joinTeam, leaveTeam, soleActiveTeam, sweepReminders, sweepStarts, teamOfMember } from "./state.js"
+import { activeTeams, createTeam, dissolveTeam, expireTeams, finishTeam, joinTeam, leaveTeam, soleActiveTeam, sweepReminders, sweepStarts, teamOfMember } from "./state.js"
 import { listGroups, mutateCoop, readCoop } from "./store.js"
 import { boardText, createdText, dissolvedText, expiredText, finishedText, joinedText, leftText, remindText, startText } from "./text.js"
 import { boardData, hasTeams } from "./view.js"
@@ -67,9 +67,9 @@ async function run(gid, action) {
  * 带编号就按编号；不带编号时用「自己所在的队」，再退到「唯一一队」——
  * 群里只有一车时让用户还得敲编号是没必要的（§7.3 的上车口径保持一致）。
  */
-function pickTeam(data, qq, id) {
+function pickTeam(data, qq, id, now) {
   if (id !== null) return { team: data.teams.find(t => Number(t.id) === id) ?? null, byId: true }
-  return { team: teamOfMember(data, qq) ?? soleActiveTeam(data), byId: false }
+  return { team: teamOfMember(data, qq, now, { fallbackExpired: true }) ?? soleActiveTeam(data, now), byId: false }
 }
 
 /** `#组队`（不带参数）：列表图 */
@@ -77,16 +77,12 @@ export async function showBoard(ctx, e) {
   const gid = needGroup(ctx)
   const data = readCoop(gid)
   const cfg = coopCfg()
-  const qqs = [...new Set((data.teams ?? []).flatMap(t => (t.members ?? []).map(m => String(m.qq))))]
+  const now = Date.now()
+  const qqs = [...new Set(activeTeams(data, now).flatMap(t => (t.members ?? []).map(m => String(m.qq))))]
   const bindings = qqs.length ? await bindingsOf(e, qqs, { showUid: Boolean(cfg.showUid) }) : {}
 
-  return renderOrFallback(
-    ctx,
-    e,
-    TPL.coop,
-    () => boardData(data, { groupName: groupNameOf(e), bindings, showUid: Boolean(cfg.showUid) }),
-    boardText(boardData(data, { groupName: groupNameOf(e), bindings, showUid: Boolean(cfg.showUid) })),
-  )
+  const board = boardData(data, { groupName: groupNameOf(e), bindings, now, showUid: Boolean(cfg.showUid) })
+  return renderOrFallback(ctx, e, TPL.coop, () => board, boardText(board))
 }
 
 /** `#组队 <目标> [时间]`：建队 */
@@ -144,7 +140,7 @@ export async function finish(ctx, e, raw) {
   const id = idOf(raw)
 
   const { result } = await run(gid, data => {
-    const { team } = pickTeam(data, qq, id)
+    const { team } = pickTeam(data, qq, id, now)
     if (!team) {
       return {
         data,
@@ -169,7 +165,7 @@ export async function dissolve(ctx, e, raw) {
   const id = idOf(raw)
 
   const { result } = await run(gid, data => {
-    const { team } = pickTeam(data, qq, id)
+    const { team } = pickTeam(data, qq, id, now)
     if (!team) {
       return {
         data,
