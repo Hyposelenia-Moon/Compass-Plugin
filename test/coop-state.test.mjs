@@ -40,6 +40,12 @@ function open(data, qq, goal = "周本", extra = {}) {
   return { data: next, team: result.team }
 }
 
+function openFull(data, owner, member) {
+  const { team } = open(data, owner, "周本", { capacity: 2 })
+  const { result } = joinTeam(data, { qq: member, id: team.id, now: NOW })
+  must(result.ok && team.status === STATUS.full, `#${team.id} 应已满员`)
+}
+
 check("建队：第一队编号从 1 开始，队长是自己，状态 recruiting", () => {
   const { data, team } = open(empty(), "200000002")
   must(team.id === 1, `编号应为 1，实际 ${team.id}`)
@@ -110,6 +116,35 @@ check("上车：不带编号且有多队时提示带编号", () => {
   const { result } = joinTeam(data, { qq: "200000004", now: NOW })
   must(!result.ok, "多队时应拒绝并要求带编号")
   must(/#上车 1/.test(result.reason), `理由应给示例，实际：${result.reason}`)
+})
+
+check("上车：仅有一队能加入时自动上车，指定满员队时不换队", () => {
+  const data = empty()
+  openFull(data, "200000002", "200000003")
+  open(data, "200000004", "材料", { kind: "scheduled", startAt: NOW + HOUR })
+  const args = { qq: "200000005", now: NOW }
+  const full = joinTeam(data, { ...args, id: 1 }).result
+  must(!full.ok && !full.changed && /#1 已满员/.test(full.reason), "指定满员队应拒绝")
+  const joined = joinTeam(data, args).result
+  must(joined.ok && joined.team.id === 2, `应直接加入预约队，实际：${joined.reason}`)
+})
+
+check("上车：多队提示只统计有空位的队伍，并给出可用编号", () => {
+  const data = empty()
+  openFull(data, "200000002", "200000003")
+  open(data, "200000004", "材料")
+  open(data, "200000005", "挖矿")
+  const { result } = joinTeam(data, { qq: "200000006", now: NOW })
+  must(!result.ok && !result.changed && /本群有 2 队.*#上车 2/.test(result.reason), `应推荐 #2，实际：${result.reason}`)
+})
+
+check("上车：有效队伍全部满员时不推荐编号，扫描前的过期队不影响提示", () => {
+  const { data, team } = open(empty(), "200000002", "旧队", { ttlMinutes: 1 })
+  openFull(data, "200000003", "200000004")
+  openFull(data, "200000005", "200000006")
+  const { result } = joinTeam(data, { qq: "200000007", now: team.expireAt })
+  must(!result.ok && !result.changed, "全部满员时应拒绝且不改数据")
+  must(/满员/.test(result.reason) && !/#上车/.test(result.reason), `应提示满员，实际：${result.reason}`)
 })
 
 check("上车：过期队不能再上", () => {

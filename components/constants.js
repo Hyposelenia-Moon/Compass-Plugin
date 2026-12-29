@@ -133,7 +133,7 @@ export const COMMANDS = [
     /** 总帮助页只留 #联机帮助 与 #联机开关，其余进联机子帮助页 */
     help: false,
     reg: /^#上车\s*(\d+)?$/,
-    desc: "加入队伍；不编号时进唯一进行中的车",
+    desc: "加入队伍，只有一队有空位时可省略编号",
   },
   {
     key: "coopLeave",

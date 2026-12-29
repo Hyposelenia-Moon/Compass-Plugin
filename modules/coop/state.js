@@ -110,13 +110,15 @@ export function joinTeam(data, { qq, id = null, now }) {
 
   let team
   if (id === null || id === undefined) {
-    const list = activeTeams(data, now)
-    if (!list.length) {
+    const active = activeTeams(data, now)
+    const available = active.filter(t => joinable(t, now))
+    if (!available.length) {
+      if (active.length) return fail(data, "本群队伍均已满员，请稍后再试。")
       if (data.teams?.some(t => isExpired(t, now))) return fail(data, "队伍已过期，请重新发起队伍。")
       return fail(data, "本群暂无进行中的队伍，发送 #组队 周本 可发起一队。")
     }
-    if (list.length > 1) return fail(data, `本群有 ${list.length} 队正在等人，请带上编号：#上车 ${list[0].id}`)
-    team = list[0]
+    if (available.length > 1) return fail(data, `本群有 ${available.length} 队正在等人，请带上编号：#上车 ${available[0].id}`)
+    team = available[0]
   } else {
     team = findTeam(data, id)
     if (!team) return fail(data, `未找到 #${id} 这一队，发送 #组队 可查看现有队伍。`)

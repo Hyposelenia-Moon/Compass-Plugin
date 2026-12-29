@@ -58,7 +58,7 @@ const HELP_DESC = {
   coopFinish: "正常收车，计入战绩",
   coopDissolve: "直接解散，不计战绩",
   coopBoard: "查看本群队伍；带参数可立即发起或预约",
-  coopJoin: "加入队伍；省略编号时加入唯一进行中的队伍",
+  coopJoin: "加入队伍，只有一队有空位时可省略编号",
   coopLeave: "退出队伍；省略编号时退出自己所在的队伍",
   coopSwitch: "切换本群联机模块开关",
   routeMenu: "路线查询的总菜单",
